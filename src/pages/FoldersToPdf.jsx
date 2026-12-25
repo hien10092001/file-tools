@@ -57,7 +57,8 @@ export default function FoldersToPdf() {
   const [orientation, setOrientation] = useState('portrait')
   const [margin, setMargin] = useState(10)
   const [quality, setQuality] = useState(92)
-  const [outputMode, setOutputMode] = useState('parent')
+  const [outputMode, setOutputMode] = useState('custom')
+  const [outputDir, setOutputDir] = useState(null)
   const [status, setStatus] = useState('')
   const [progress, setProgress] = useState({ current: 0, total: 0 })
   const [running, setRunning] = useState(false)
@@ -78,6 +79,22 @@ export default function FoldersToPdf() {
       setStatus(`Đã chọn thư mục: ${handle.name}`)
     } catch (err) {
       if (err.name !== 'AbortError') setStatus('Lỗi chọn thư mục: ' + err.message)
+    }
+  }
+
+  const pickOutputFolder = async () => {
+    if (!window.showDirectoryPicker) {
+      message.warning('Trình duyệt không hỗ trợ chọn thư mục (cần Chrome/Edge desktop)')
+      return null
+    }
+    try {
+      const handle = await window.showDirectoryPicker({ mode: 'readwrite' })
+      setOutputDir(handle)
+      setStatus(`Thư mục chứa kết quả: ${handle.name}`)
+      return handle
+    } catch (err) {
+      if (err.name !== 'AbortError') setStatus('Lỗi chọn thư mục kết quả: ' + err.message)
+      return null
     }
   }
 
@@ -157,7 +174,7 @@ export default function FoldersToPdf() {
     return { blob: doc.output('blob'), added }
   }
 
-  const savePdf = async (folder, blob) => {
+  const savePdf = async (folder, blob, customDir) => {
     const fileName = `${safeFileName(folder.name)}.pdf`
     if (outputMode === 'download') {
       const url = URL.createObjectURL(blob)
@@ -170,7 +187,7 @@ export default function FoldersToPdf() {
       setTimeout(() => URL.revokeObjectURL(url), 60000)
       return
     }
-    const targetDir = outputMode === 'subdir' ? folder.handle : parentDir
+    const targetDir = outputMode === 'custom' ? customDir : outputMode === 'subdir' ? folder.handle : parentDir
     const fileHandle = await targetDir.getFileHandle(fileName, { create: true })
     const writable = await fileHandle.createWritable()
     try {
@@ -185,6 +202,11 @@ export default function FoldersToPdf() {
   const startCreate = async () => {
     const targets = folders.filter((_, i) => selected.has(i) && folders[i].images.length > 0)
     if (!targets.length) return
+    let customDir = outputDir
+    if (outputMode === 'custom' && !customDir) {
+      customDir = await pickOutputFolder()
+      if (!customDir) return
+    }
     cancelRef.current = false
     setRunning(true)
     setProgress({ current: 0, total: targets.length })
@@ -198,7 +220,7 @@ export default function FoldersToPdf() {
         setStatus(`Đang tạo PDF: ${folder.name} (${folder.images.length} ảnh)...`)
         try {
           const { blob, added } = await buildFolderPdf(folder)
-          await savePdf(folder, blob)
+          await savePdf(folder, blob, customDir)
           totalImages += added
         } catch (err) {
           errors += 1
@@ -279,11 +301,22 @@ export default function FoldersToPdf() {
               <Text strong className="block text-xs mb-1">Lưu file PDF vào</Text>
               <Radio.Group value={outputMode} onChange={e => setOutputMode(e.target.value)}>
                 <Space direction="vertical">
+                  <Radio value="custom">Thư mục kết quả (chọn riêng)</Radio>
                   <Radio value="parent">Thư mục đã chọn</Radio>
                   <Radio value="subdir">Trong từng thư mục con</Radio>
                   <Radio value="download">Tải về máy</Radio>
                 </Space>
               </Radio.Group>
+              {outputMode === 'custom' && (
+                <div className="mt-2">
+                  <Button size="small" icon={<FolderOpenOutlined />} onClick={pickOutputFolder}>
+                    {outputDir ? `Đã chọn: ${outputDir.name}` : 'Chọn thư mục chứa PDF'}
+                  </Button>
+                  <Text type="secondary" className="block text-xs mt-1">
+                    {outputDir ? 'Các file PDF sẽ được ghi vào thư mục này.' : 'Nếu chưa chọn, sẽ hỏi khi bấm Tạo PDF.'}
+                  </Text>
+                </div>
+              )}
             </Col>
           </Row>
         </Card>
