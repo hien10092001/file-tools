@@ -101,29 +101,39 @@ export default function FoldersToPdf() {
   const scanFolders = async () => {
     if (!parentDir || scanning) return
     setScanning(true)
-    setStatus('Đang quét các thư mục con...')
+    setStatus('Đang quét thư mục...')
     try {
       const entries = []
       for await (const [name, handle] of parentDir.entries()) {
         entries.push({ name, handle })
       }
-      const dirs = entries.filter(e => e.handle.kind === 'directory').sort(sortByName)
-      const result = []
-      for (const dir of dirs) {
+      const getImages = async (dirHandle) => {
         const files = []
-        for await (const [name, handle] of dir.handle.entries()) {
+        for await (const [name, handle] of dirHandle.entries()) {
           if (handle.kind !== 'file') continue
           const ext = name.split('.').pop().toLowerCase()
           if (IMAGE_EXTS.has(ext)) files.push({ name, handle, ext })
         }
-        files.sort(sortByName)
-        result.push({ name: dir.name, handle: dir.handle, images: files })
+        return files.sort(sortByName)
       }
+
+      const directImages = await getImages(parentDir)
+      const dirs = entries.filter(e => e.handle.kind === 'directory').sort(sortByName)
+      const result = []
+      if (directImages.length > 0) {
+        result.push({ name: parentDir.name, handle: parentDir, images: directImages, isRoot: true })
+      }
+      for (const dir of dirs) {
+        result.push({ name: dir.name, handle: dir.handle, images: await getImages(dir.handle) })
+      }
+
       setFolders(result)
       setSelected(new Set(result.map((_, i) => i).filter(i => result[i].images.length > 0)))
       setExpanded(null)
       const totalImages = result.reduce((sum, f) => sum + f.images.length, 0)
-      setStatus(`Tìm thấy ${result.length} thư mục con, ${totalImages} ảnh`)
+      setStatus(dirs.length === 0 && directImages.length > 0
+        ? `Thư mục lẻ có ${directImages.length} ảnh → sẽ tạo 1 PDF "${parentDir.name}.pdf"`
+        : `Tìm thấy ${dirs.length} thư mục con${directImages.length ? ` + ${directImages.length} ảnh trực tiếp` : ''}, tổng ${totalImages} ảnh`)
     } catch (err) {
       setStatus('Lỗi quét thư mục: ' + err.message)
     } finally {
@@ -257,7 +267,9 @@ export default function FoldersToPdf() {
           )}
         </Space>
         <div className="mt-2">
-          <Text type="secondary">Mỗi thư mục con sẽ thành 1 file PDF trùng tên, chứa toàn bộ ảnh bên trong.</Text>
+          <Text type="secondary">
+            Thư mục lẻ chỉ có ảnh → 1 PDF trùng tên thư mục đó; thư mục có nhiều thư mục con → mỗi thư mục con 1 PDF.
+          </Text>
         </div>
       </Card>
 
@@ -323,7 +335,7 @@ export default function FoldersToPdf() {
       )}
 
       {folders.length > 0 && (
-        <Card title={<Text strong>3. Chọn thư mục con ({selected.size}/{folders.length})</Text>} size="small">
+        <Card title={<Text strong>3. Chọn nội dung cần tạo PDF ({selected.size}/{folders.length})</Text>} size="small">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
             <Text>{selectedFolders.length} thư mục · {selectedImages} ảnh sẽ được đưa vào PDF</Text>
             <Space>
@@ -340,12 +352,13 @@ export default function FoldersToPdf() {
                 >
                   <Checkbox checked={selected.has(i)} onChange={() => toggleFolder(i)} onClick={e => e.stopPropagation()} />
                   <Tag
-                    color={folder.images.length ? 'processing' : 'default'}
+                    color={folder.images.length ? (folder.isRoot ? 'success' : 'processing') : 'default'}
                     className="cursor-pointer"
                     onClick={(e) => { e.stopPropagation(); setExpanded(expanded === i ? null : i) }}
                   >
                     {folder.name}
                   </Tag>
+                  {folder.isRoot && <Tag color="blue">thư mục đã chọn</Tag>}
                   <Text type="secondary" className="text-xs">
                     {folder.images.length ? `${folder.images.length} ảnh` : 'Không có ảnh'}
                   </Text>
