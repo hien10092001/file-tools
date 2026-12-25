@@ -1,10 +1,11 @@
 import { useState, useRef, lazy, Suspense } from 'react'
 const XLSX = window.XLSX
 import { ConfigProvider, Layout, Menu, Tag, Button, Card, Progress, Alert, Upload, Checkbox, Radio, InputNumber, Slider, Space, Typography, Row, Col, Divider, message, Select, Input } from 'antd'
-import { FolderOpenOutlined, FileExcelOutlined, CopyOutlined, SearchOutlined, CompressOutlined, ScissorOutlined, DeleteOutlined, DownloadOutlined, UploadOutlined, TranslationOutlined, CloseOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
+import { FolderOpenOutlined, FileExcelOutlined, FilePdfOutlined, CopyOutlined, SearchOutlined, CompressOutlined, ScissorOutlined, DeleteOutlined, DownloadOutlined, UploadOutlined, TranslationOutlined, CloseOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import './App.css'
 
 const EstTranslator = lazy(() => import('./pages/EstTranslator'))
+const FoldersToPdf = lazy(() => import('./pages/FoldersToPdf'))
 const { Dragger } = Upload
 const { Title, Text } = Typography
 const { Sider, Content } = Layout
@@ -19,6 +20,7 @@ function App() {
     compress: '#0ea042',
     rename: '#e67e22',
     est: '#2f54eb',
+    pdf: '#cf1322',
   }
 
   const tabItems = [
@@ -26,6 +28,7 @@ function App() {
     { key: 'dedup', icon: <DeleteOutlined style={{ color: tabColors.dedup }} />, label: <span style={{ color: activeTab === 'dedup' ? tabColors.dedup : undefined }}>Xóa trùng Excel</span> },
     { key: 'compress', icon: <CompressOutlined style={{ color: tabColors.compress }} />, label: <span style={{ color: activeTab === 'compress' ? tabColors.compress : undefined }}>Giảm size hình</span> },
     { key: 'rename', icon: <FolderOpenOutlined style={{ color: tabColors.rename }} />, label: <span style={{ color: activeTab === 'rename' ? tabColors.rename : undefined }}>Đổi tên thư mục</span> },
+    { key: 'pdf', icon: <FilePdfOutlined style={{ color: tabColors.pdf }} />, label: <span style={{ color: activeTab === 'pdf' ? tabColors.pdf : undefined }}>Ảnh → PDF</span> },
     { key: 'est', icon: <TranslationOutlined style={{ color: tabColors.est }} />, label: <span style={{ color: activeTab === 'est' ? tabColors.est : undefined }}>Chuyển EST</span> },
   ]
 
@@ -51,6 +54,11 @@ function App() {
             {activeTab === 'dedup' && <ExcelDeduplicator />}
             {activeTab === 'compress' && <ImageCompressor />}
             {activeTab === 'rename' && <RenameSubdirs />}
+            {activeTab === 'pdf' && (
+              <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: '#999' }}>Loading...</div>}>
+                <FoldersToPdf />
+              </Suspense>
+            )}
             {activeTab === 'est' && (
               <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: '#999' }}>Loading...</div>}>
                 <EstTranslator />
