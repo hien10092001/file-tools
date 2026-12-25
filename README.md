@@ -1,4 +1,4 @@
-﻿# File Tools
+# File Tools
 
 Bộ công cụ web tách riêng khỏi dự án `get-image`, chạy độc lập (chỉ frontend).
 
