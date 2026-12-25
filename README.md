@@ -7,7 +7,7 @@ Bộ công cụ web tách riêng khỏi dự án `get-image`, chạy độc lậ
 - Xóa trùng Excel
 - Giảm size hình
 - Đổi tên thư mục
-- Ảnh → PDF: chọn 1 thư mục có nhiều thư mục con chứa ảnh, tạo 1 file PDF trùng tên mỗi thư mục con với nội dung là các ảnh bên trong
+- Ảnh → PDF: chọn thư mục lẻ chỉ có ảnh → 1 PDF trùng tên thư mục đó; chọn thư mục có nhiều thư mục con → mỗi thư mục con 1 PDF chứa ảnh bên trong. Có thể chọn riêng thư mục lưu kết quả.
 - Chuyển EST
 
 ## Chạy
