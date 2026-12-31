@@ -41,7 +41,7 @@ const MAPPING_GROUPS = [
   { field: 'OTHER', label: 'Khác (SIZE / QTY / ...)', color: 'default', desc: 'Chuyển ngữ cho cột còn lại' },
 ]
 
-const DEFAULT_TEMPLATE = '{CONTAINER} |\t{COM_CODE} {LTH}x{WDT} ({LOC})'
+const DEFAULT_TEMPLATE = '{CONTAINER} |\t{COM_CODE} {DIM} ({LOC})'
 
 const DEFAULT_HIDEVALS = { LTH: '0', WDT: '0', QTY: '0' }
 
@@ -62,6 +62,7 @@ const HEADER_ALIASES = [
 ]
 
 const TIP_TOKENS = [
+  { token: '{DIM}', desc: 'Kích thước tự động (QTYxLTHxWDTcm)' },
   { token: '{CONTAINER}', desc: 'Số container' },
   { token: '{SIZE}', desc: 'Kích thước' },
   { token: '{DATEINYARD}', desc: 'Ngày vào bãi' },
@@ -100,6 +101,29 @@ function hideZeroGlue(parts) {
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/([^\s])\(/g, '$1 (')
     .trim()
+}
+
+// Gom cụm {QTY}/{LTH}/{WDT} liền nhau trong mẫu cũ thành {DIM} để tự định dạng kích thước
+const DIM_TOKEN = '(?:\\{QTY\\}|\\{LTH\\}|\\{WDT\\})'
+const DIM_GLUE = '[ \\t]*[x×X*/·:-]?[ \\t]*'
+const DIM_RUN = new RegExp(
+  `${DIM_TOKEN}(?:${DIM_GLUE}${DIM_TOKEN})*(?:${DIM_GLUE}cm\\b)?`,
+  'gi'
+)
+
+function normalizeDimTemplate(tpl) {
+  if (!tpl || tpl.includes('{DIM}')) return tpl
+  return tpl.replace(DIM_RUN, m => (/\{LTH\}|\{WDT\}/i.test(m) ? '{DIM}' : m))
+}
+
+function formatDimension(lth, wdt, qty, shouldHideVal) {
+  const val = (field, raw) => (shouldHideVal(field, raw) ? '' : String(raw ?? '').trim())
+  const dims = [val('LTH', lth), val('WDT', wdt)].filter(Boolean)
+  const q = val('QTY', qty)
+  const qNum = q ? Number(q.replace(',', '.')) : NaN
+  const qPrefix = Number.isFinite(qNum) && qNum >= 2 ? `${q}x` : ''
+  if (dims.length === 0) return qPrefix ? q : ''
+  return `${qPrefix}${dims.join('x')}cm`
 }
 
 function findHeaderRow(rows) {
@@ -236,7 +260,8 @@ function EstTranslator() {
     return hit && hit.word ? hit.word : code
   }
 
-  const translateRow = (row, tpl = template) => {
+  const translateRow = (row, rawTpl = template) => {
+    const tpl = normalizeDimTemplate(rawTpl)
     const get = (key) => {
       const idx = colMap[key]
       return idx === undefined ? '' : row[idx]
@@ -272,6 +297,10 @@ function EstTranslator() {
           case '{LOC}': return locWord
           case '{DM_CODE}': return dmWord
           case '{RP_CODE}': return rpWord
+          case '{DIM}': {
+            const dim = formatDimension(lth, wdt, qty, shouldHideVal)
+            return dim || '\u0000'
+          }
           case '{LTH}': return shouldHideVal('LTH', lth) ? '\u0000' : String(lth ?? '').trim()
           case '{WDT}': return shouldHideVal('WDT', wdt) ? '\u0000' : String(wdt ?? '').trim()
           case '{QTY}': {
@@ -284,7 +313,7 @@ function EstTranslator() {
       }).join('')
 
       const qtyVal = String(qty ?? '').trim()
-      const showQtySuffix = !tpl.split(/(\{[A-Z_]+\})/g).includes('{QTY}')
+      const showQtySuffix = !tpl.includes('{DIM}') && !tpl.split(/(\{[A-Z_]+\})/g).includes('{QTY}')
       const qtySuffix = showQtySuffix === true && !shouldHideVal('QTY', qtyVal)
         ? qtyVal
         : ''
@@ -941,6 +970,9 @@ function EstTranslator() {
             </Tag>
           ))}
         </div>
+        <Text type="secondary" className="block text-xs mt-2">
+          <code>{'{DIM}'}</code>: QTY ≥ 2 → <code>{'{QTY}x{LTH}x{WDT}cm'}</code>; không có QTY (hoặc QTY &lt; 2) → <code>{'{LTH}x{WDT}cm'}</code>; chỉ có 1 chiều → <code>{'{LTH}cm'}</code> hoặc <code>{'{WDT}cm'}</code>.
+        </Text>
       </Card>
 
       {converted.length > 0 && (
